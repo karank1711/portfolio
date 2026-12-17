@@ -7,19 +7,35 @@ import { listProjects } from './project.service.js';
 import { getResume } from './resume.service.js';
 import { listSkills } from './skill.service.js';
 import { listSocialLinks } from './social.service.js';
+import { publishPortfolioBootstrap } from './bootstrap.service.js';
 
 let cachedPortfolio = null;
 let cachedPortfolioTime = 0;
-const CACHE_TTL_MS = 5 * 60 * 1000;
+let refreshInflight = null;
+const CACHE_TTL_MS = 60 * 1000;
+
+function scheduleBootstrapPublish(portfolio) {
+  // Fire-and-forget CDN snapshot so admin updates invalidate first-paint data.
+  Promise.resolve()
+    .then(() => publishPortfolioBootstrap(portfolio))
+    .catch((error) => console.error('Bootstrap publish scheduling failed:', error.message || error));
+}
 
 export function invalidatePortfolioCache() {
   cachedPortfolio = null;
   cachedPortfolioTime = 0;
+  // Rebuild snapshot after writes so CDN bootstrap does not stay stale.
+  if (refreshInflight) return;
+  refreshInflight = getPublicPortfolio({ force: true })
+    .catch((error) => console.error('Bootstrap refresh after invalidate failed:', error.message || error))
+    .finally(() => {
+      refreshInflight = null;
+    });
 }
 
-export async function getPublicPortfolio() {
+export async function getPublicPortfolio({ force = false } = {}) {
   const now = Date.now();
-  if (cachedPortfolio && now - cachedPortfolioTime < CACHE_TTL_MS) {
+  if (!force && cachedPortfolio && now - cachedPortfolioTime < CACHE_TTL_MS) {
     return cachedPortfolio;
   }
 
@@ -38,5 +54,6 @@ export async function getPublicPortfolio() {
   const result = { profile, about, skills, experiences, education, projects, achievements, socialLinks, resume };
   cachedPortfolio = result;
   cachedPortfolioTime = now;
+  scheduleBootstrapPublish(result);
   return result;
 }

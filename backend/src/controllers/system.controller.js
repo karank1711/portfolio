@@ -11,11 +11,15 @@ export const health = asyncHandler(async (req, res) => {
 });
 
 export const portfolio = asyncHandler(async (req, res) => {
-  // Resume URL is edited in admin and must appear on the public site immediately.
-  // Do not let browsers/CDNs keep a stale /portfolio payload.
-  res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
+  // Short public cache with SWR: repeat visits are fast on slow networks,
+  // while admin writes invalidate the in-memory cache and browsers revalidate quickly.
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+  ok(res, await portfolioService.getPublicPortfolio());
+});
+
+/** Lightweight same-shape portfolio snapshot for first paint / CDN mirrors. */
+export const portfolioBootstrap = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
   ok(res, await portfolioService.getPublicPortfolio());
 });
 

@@ -10,6 +10,13 @@
       ]
     },
     {
+      "source": "/portfolio-bootstrap.json",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=60, s-maxage=120, stale-while-revalidate=600" },
+        { "key": "Content-Type", "value": "application/json; charset=utf-8" }
+      ]
+    },
+    {
       "source": "/favicon.svg",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400" }
@@ -26,7 +33,7 @@
       "destination": "https://portfolio-admin-aa9i.onrender.com/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!portfolio-bootstrap\\.json).*)",
       "destination": "/index.html"
     }
   ]

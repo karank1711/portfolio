@@ -1,5 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="#1a1814"/>
-  <path d="M8 24V8h16" fill="none" stroke="#f4f1eb" stroke-width="1.6"/>
-  <path d="M14 24h10V14" fill="none" stroke="#c4785a" stroke-width="1.6"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>KK Monogram Favicon</title>
+  <rect width="512" height="512" rx="104" fill="#050505"/>
+  <rect x="3" y="3" width="506" height="506" rx="101" fill="none" stroke="#202024" stroke-width="3"/>
+
+  <!-- White K -->
+  <path fill="#F7F7F7" d="
+    M 130 145
+    H 171
+    V 213
+    L 247 145
+    H 309
+    L 229 220
+    L 267 252
+    L 229 284
+    L 130 365
+    Z
+  "/>
+
+  <!-- Red K -->
+  <path fill="#F00020" d="
+    M 382 120
+    L 101 390
+    L 185 346
+    H 267
+    V 291
+    L 341 225
+    H 421
+    L 338 296
+    L 432 386
+    H 361
+    L 267 307
+    L 267 346
+    H 180
+    L 101 390
+    Z
+  "/>
+
+  <!-- Crisp diagonal separation / speed slash -->
+  <path fill="#FFFFFF" d="M 111 386 L 382 120 L 361 145 L 111 386 Z"/>
+  <path fill="#FF102D" d="M 101 423 L 382 120 L 367 145 L 101 423 Z" opacity=".96"/>
 </svg>

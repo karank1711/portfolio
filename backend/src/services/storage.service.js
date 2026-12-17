@@ -1,5 +1,46 @@
+import sharp from 'sharp';
 import { ApiError } from '../utils/ApiError.js';
 import { getSupabase } from '../config/supabase.js';
+
+const IMAGE_MAX_EDGE = {
+  profile: 1200,
+  projects: 1600,
+  achievements: 1400,
+};
+
+async function optimizeImageUpload(bucket, file) {
+  if (!file?.mimetype?.startsWith('image/') || file.mimetype === 'image/avif') {
+    return file;
+  }
+  try {
+    const maxEdge = IMAGE_MAX_EDGE[bucket] || 1600;
+    const pipeline = sharp(file.buffer, { failOn: 'none' }).rotate();
+    const meta = await pipeline.metadata();
+    const width = meta.width || maxEdge;
+    const height = meta.height || maxEdge;
+    const needsResize = width > maxEdge || height > maxEdge;
+    let output = pipeline;
+    if (needsResize) {
+      output = output.resize({
+        width: maxEdge,
+        height: maxEdge,
+        fit: 'inside',
+        withoutEnlargement: true,
+      });
+    }
+    const buffer = await output.webp({ quality: 78, effort: 4 }).toBuffer();
+    return {
+      ...file,
+      buffer,
+      size: buffer.length,
+      mimetype: 'image/webp',
+      originalname: (file.originalname || 'image').replace(/\.[^.]+$/, '.webp'),
+    };
+  } catch (error) {
+    console.warn('Image optimize skipped:', error.message || error);
+    return file;
+  }
+}
 
 const RULES = {
   profile: {
@@ -66,13 +107,17 @@ export function assertFile(bucket, file) {
 
 export async function uploadFile(bucket, file, prefix = '') {
   assertFile(bucket, file);
-  const extension = EXTENSIONS[file.mimetype] || file.originalname?.split('.').pop()?.toLowerCase() || 'bin';
+  const prepared = file.mimetype?.startsWith('image/')
+    ? await optimizeImageUpload(bucket, file)
+    : file;
+  const extension = EXTENSIONS[prepared.mimetype] || prepared.originalname?.split('.').pop()?.toLowerCase() || 'bin';
   const id = crypto.randomUUID();
   const path = prefix ? `${prefix}/${id}.${extension}` : `${id}.${extension}`;
   const supabase = getSupabase();
-  const { error } = await supabase.storage.from(bucket).upload(path, file.buffer, {
-    contentType: file.mimetype,
+  const { error } = await supabase.storage.from(bucket).upload(path, prepared.buffer, {
+    contentType: prepared.mimetype,
     upsert: false,
+    cacheControl: '31536000',
   });
   if (error) {
     console.error('Supabase storage upload error:', error);

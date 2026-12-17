@@ -1,26 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
+import { coverSizes, imageSrc } from '@/utils/images.js';
 
 export function ProjectCover({ src, alt, zoom = false, priority = false }) {
   const imgRef = useRef(null);
   const [loaded, setLoaded] = useState(false);
+  const href = imageSrc(src);
 
   useEffect(() => {
     if (imgRef.current && imgRef.current.complete) {
       setLoaded(true);
     }
-  }, [src]);
+  }, [href]);
+
+  if (!href) return null;
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-surface/60">
       <img
         ref={imgRef}
-        src={src}
+        src={href}
         alt={alt}
         width={1280}
         height={720}
+        sizes={coverSizes(priority)}
         loading={priority ? 'eager' : 'lazy'}
-        fetchpriority={priority ? 'high' : undefined}
-        decoding="async"
+        fetchPriority={priority ? 'high' : 'low'}
+        decoding={priority ? 'sync' : 'async'}
         onLoad={() => setLoaded(true)}
         className={`block h-full w-full object-cover transition-opacity duration-300 ${
           loaded || priority ? 'opacity-100' : 'opacity-0'

@@ -3,8 +3,9 @@ import { api } from '@/services/api.js';
 const projectCache = new Map();
 
 export function getPortfolio() {
-  // Always revalidate so admin resume URL changes appear without a redeploy.
-  return api('/portfolio', { method: 'GET', cache: 'no-store' });
+  // Prefer fresh network data; browser may use short-lived HTTP cache (SWR).
+  // Force revalidation when the soft client cache is intentionally bypassed.
+  return api('/portfolio', { method: 'GET', cache: 'default' });
 }
 
 export function getProject(slug, preview) {

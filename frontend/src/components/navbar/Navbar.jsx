@@ -7,8 +7,13 @@ import { usePortfolio } from '@/context/PortfolioContext.jsx';
 import { useScrolled } from '@/hooks/useScrollSpy.js';
 import { initials } from '@/utils/format.js';
 import { NAV_ITEMS } from '@/utils/navigation.js';
+import { prefetchAbout } from '@/utils/prefetch.js';
 
 const linkClass = ({ isActive }) => `relative whitespace-nowrap text-[13px] transition after:absolute after:-bottom-1.5 after:left-0 after:h-px after:w-full after:origin-left after:bg-accent after:transition-transform ${isActive ? 'text-ink after:scale-x-100' : 'text-muted after:scale-x-0 hover:text-ink hover:after:scale-x-100'}`;
+
+function maybePrefetch(path) {
+  if (path === '/about') prefetchAbout();
+}
 
 export function Navbar() {
   const { data } = usePortfolio();
@@ -28,6 +33,28 @@ export function Navbar() {
     setOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    // Warm About after first paint so recruiters hit a warm chunk.
+    let cancelled = false;
+    const run = () => {
+      if (!cancelled) prefetchAbout();
+    };
+    let idleId;
+    let timeoutId;
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(run, 1500);
+    }
+    return () => {
+      cancelled = true;
+      if (idleId != null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId != null) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
   return (
     <header className={`sticky top-0 z-40 border-b transition ${scrolled || open ? 'border-line bg-bg/90 backdrop-blur-md' : 'border-transparent bg-bg/75 backdrop-blur-md'}`}>
       <div className="mx-auto flex h-16 max-w-page items-center justify-between gap-4 lg:gap-6 px-5 sm:px-8">
@@ -38,7 +65,14 @@ export function Navbar() {
 
         <nav className="hidden items-center lg:flex lg:gap-6 xl:gap-8" aria-label="Primary">
           {NAV_ITEMS.map((item) => (
-            <NavLink key={item.path} to={item.path} end={item.path === '/'} className={linkClass}>
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === '/'}
+              className={linkClass}
+              onMouseEnter={() => maybePrefetch(item.path)}
+              onFocus={() => maybePrefetch(item.path)}
+            >
               {item.label}
             </NavLink>
           ))}
@@ -67,6 +101,8 @@ export function Navbar() {
                 to={item.path}
                 end={item.path === '/'}
                 className={({ isActive }) => `border-b border-line py-3 text-base last:border-b-0 ${isActive ? 'text-ink' : 'text-muted'}`}
+                onMouseEnter={() => maybePrefetch(item.path)}
+                onFocus={() => maybePrefetch(item.path)}
                 onClick={() => setOpen(false)}
               >
                 {item.label}

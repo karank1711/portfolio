@@ -25,6 +25,25 @@
         } catch (error) {}
       })();
     </script>
+    <script>
+      (function () {
+        // Start CDN/build bootstrap before the JS bundle parses so Hero text is not blocked on Render.
+        try {
+          window.__PORTFOLIO_BOOTSTRAP_PROMISE__ = fetch('/portfolio-bootstrap.json', {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+          })
+            .then(function (response) {
+              return response.ok ? response.json() : null;
+            })
+            .catch(function () {
+              return null;
+            });
+        } catch (error) {
+          window.__PORTFOLIO_BOOTSTRAP_PROMISE__ = Promise.resolve(null);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

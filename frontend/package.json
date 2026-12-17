@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node ./scripts/generate-bootstrap.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "bootstrap": "node ./scripts/generate-bootstrap.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.43.0",

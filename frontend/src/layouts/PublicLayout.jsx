@@ -39,8 +39,10 @@ export function PublicLayout() {
         <meta property="og:type" content="website" />
         {siteUrl ? <meta property="og:url" content={siteUrl} /> : null}
         {profile?.profileImageUrl ? <meta property="og:image" content={profile.profileImageUrl} /> : null}
-        {profile?.profileMediaType !== 'video' && (profile?.profileMediaUrl || profile?.profileImageUrl) ? (
-          <link rel="preload" as="image" href={profile.profileMediaUrl || profile.profileImageUrl} fetchPriority="high" />
+        {profile?.profileImageUrl ? (
+          <link rel="preload" as="image" href={profile.profileImageUrl} fetchPriority="high" />
+        ) : profile?.profileMediaType !== 'video' && profile?.profileMediaUrl ? (
+          <link rel="preload" as="image" href={profile.profileMediaUrl} fetchPriority="high" />
         ) : null}
         <meta name="twitter:card" content="summary_large_image" />
         {jsonLd ? <script type="application/ld+json">{JSON.stringify(jsonLd)}</script> : null}

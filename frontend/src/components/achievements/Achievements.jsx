@@ -39,7 +39,17 @@ export function Achievements({ items = [] }) {
                   {showImage || item.certificateUrl || item.verificationUrl ? (
                     <div className="mt-4 flex flex-wrap items-center gap-4 sm:pl-[3.25rem]">
                       {showImage ? (
-                        <img src={item.certificateUrl} alt={`${item.title} certificate`} loading="lazy" decoding="async" className="max-h-28 rounded-xl border border-line bg-surface object-contain" />
+                        <img
+                          src={item.certificateUrl}
+                          alt={`${item.title} certificate`}
+                          width={224}
+                          height={112}
+                          sizes="112px"
+                          loading="lazy"
+                          decoding="async"
+                          fetchPriority="low"
+                          className="max-h-28 w-auto rounded-xl border border-line bg-surface object-contain"
+                        />
                       ) : null}
                       {item.certificateUrl ? <TextLink href={item.certificateUrl} external>{isPdf(item.certificateUrl) ? 'Certificate' : 'View image'}</TextLink> : null}
                       {item.verificationUrl ? <TextLink href={item.verificationUrl} external>Verify</TextLink> : null}

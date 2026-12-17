@@ -20,6 +20,7 @@ const router = Router();
 
 router.get('/health', system.health);
 router.get('/portfolio', system.portfolio);
+router.get('/portfolio/bootstrap', system.portfolioBootstrap);
 router.get('/dashboard', requireAuth, system.dashboard);
 
 router.use('/auth', authRoutes);
