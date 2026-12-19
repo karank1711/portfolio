@@ -20,14 +20,41 @@ function dayKey(date) {
   return date.toISOString().slice(0, 10);
 }
 
+let cachedDashboard = null;
+let cachedDashboardAt = 0;
+let dashboardInflight = null;
+let dashboardGeneration = 0;
+const DASHBOARD_TTL_MS = 15 * 1000;
+
+export function invalidateDashboardCache() {
+  cachedDashboard = null;
+  cachedDashboardAt = 0;
+  dashboardGeneration += 1;
+  dashboardInflight = null;
+}
+
 export async function getDashboard() {
+  if (cachedDashboard && Date.now() - cachedDashboardAt < DASHBOARD_TTL_MS) {
+    return cachedDashboard;
+  }
+  if (dashboardInflight) return dashboardInflight;
+
+  const request = loadDashboard().finally(() => {
+    if (dashboardInflight === request) dashboardInflight = null;
+  });
+  dashboardInflight = request;
+  return request;
+}
+
+async function loadDashboard() {
+  const generation = dashboardGeneration;
+
   const since = new Date();
   since.setUTCDate(since.getUTCDate() - 13);
   since.setUTCHours(0, 0, 0, 0);
 
   const [
     projects,
-    skills,
     experiences,
     education,
     achievements,
@@ -43,7 +70,6 @@ export async function getDashboard() {
     skillCategories,
   ] = await Promise.all([
     countOf('projects'),
-    countOf('skills'),
     countOf('experiences'),
     countOf('education'),
     countOf('achievements'),
@@ -64,6 +90,7 @@ export async function getDashboard() {
   if (recentMessageDates.error) throw mapDbError(recentMessageDates.error);
   if (skillCategories.error) throw mapDbError(skillCategories.error);
 
+  const skills = (skillCategories.data || []).length;
   const skillGroupCounts = new Map();
   for (const row of skillCategories.data || []) {
     const category = row.category || 'Other';
@@ -85,7 +112,7 @@ export async function getDashboard() {
     return { date: key, count: countsByDay.get(key) || 0 };
   });
 
-  return {
+  const result = {
     counts: {
       projects,
       skills,
@@ -108,4 +135,10 @@ export async function getDashboard() {
       hasSocial: socialLinks > 0,
     },
   };
+
+  if (generation === dashboardGeneration) {
+    cachedDashboard = result;
+    cachedDashboardAt = Date.now();
+  }
+  return result;
 }

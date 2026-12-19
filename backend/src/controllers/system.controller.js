@@ -11,15 +11,14 @@ export const health = asyncHandler(async (req, res) => {
 });
 
 export const portfolio = asyncHandler(async (req, res) => {
-  // Short public cache with SWR: repeat visits are fast on slow networks,
-  // while admin writes invalidate the in-memory cache and browsers revalidate quickly.
-  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+  // Always revalidate so an admin social-link update is not hidden behind a stale browser cache.
+  res.setHeader('Cache-Control', 'no-cache');
   ok(res, await portfolioService.getPublicPortfolio());
 });
 
 /** Lightweight same-shape portfolio snapshot for first paint / CDN mirrors. */
 export const portfolioBootstrap = asyncHandler(async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
+  res.setHeader('Cache-Control', 'no-cache');
   ok(res, await portfolioService.getPublicPortfolio());
 });
 

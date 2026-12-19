@@ -1,11 +1,16 @@
 import { api } from '@/services/api.js';
 
 const projectCache = new Map();
+let inflightPortfolio = null;
 
 export function getPortfolio() {
-  // Prefer fresh network data; browser may use short-lived HTTP cache (SWR).
-  // Force revalidation when the soft client cache is intentionally bypassed.
-  return api('/portfolio', { method: 'GET', cache: 'default' });
+  // Reuse only an in-flight request. Failed or settled responses are not cached.
+  if (inflightPortfolio) return inflightPortfolio;
+
+  inflightPortfolio = api('/portfolio', { method: 'GET', cache: 'no-store' }).finally(() => {
+    inflightPortfolio = null;
+  });
+  return inflightPortfolio;
 }
 
 export function getProject(slug, preview) {

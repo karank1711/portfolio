@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Award, Check, Folder, Mail, Medal, Star, UserRound } from 'lucide-react';
 import { ErrorState, LoadingBlock } from '@/components/Modal.jsx';
 import { useTheme } from '@/context/ThemeContext.jsx';
-import { api } from '@/services/api.js';
+import { api, isStaleSessionError, peekApiCache } from '@/services/api.js';
 
 const MessageChart = lazy(() => import('@/components/MessageChart.jsx').then((m) => ({ default: m.MessageChart })));
 
@@ -30,22 +30,23 @@ function formatDay(value) {
 
 export default function DashboardPage() {
   const { theme } = useTheme();
-  const [status, setStatus] = useState('loading');
+  const cached = peekApiCache('/dashboard');
+  const [status, setStatus] = useState(() => (cached ? 'ready' : 'loading'));
   const [error, setError] = useState('');
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => cached);
 
   useEffect(() => {
     let active = true;
-    api('/dashboard')
+    api('/dashboard', { fresh: true })
       .then((payload) => {
         if (!active) return;
         setData(payload);
         setStatus('ready');
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || isStaleSessionError(err)) return;
         setError(err.message);
-        setStatus('error');
+        setStatus((current) => (current === 'ready' ? 'ready' : 'error'));
       });
     return () => {
       active = false;

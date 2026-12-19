@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button.jsx';
 import { Field, TextArea, TextInput } from '@/components/Field.jsx';
 import { ErrorState, LoadingBlock, PageHeader } from '@/components/Modal.jsx';
 import { useToast } from '@/context/ToastContext.jsx';
-import { api, uploadWithProgress } from '@/services/api.js';
+import { api, isStaleSessionError, peekApiCache, uploadWithProgress } from '@/services/api.js';
 
 const empty = {
   fullName: '',
@@ -34,35 +34,54 @@ export default function ProfilePage() {
     progress: 0,
     stage: '',
   });
+  const loadSeq = useRef(0);
+
+  function applyProfile(profile) {
+    const loadedTitle = profile?.professionalTitle?.includes('\n')
+      ? profile.professionalTitle
+      : (profile?.roles?.length > 1 ? profile.roles.join('\n') : (profile?.professionalTitle || ''));
+
+    setForm({
+      fullName: profile?.fullName || '',
+      professionalTitle: loadedTitle,
+      shortIntro: profile?.shortIntro || '',
+      location: profile?.location || '',
+      email: profile?.email || '',
+      phone: profile?.phone || '',
+    });
+    const currentType = profile?.profileMediaType === 'video' ? 'video' : 'image';
+    setMediaType(currentType);
+    setMediaUrl(profile?.profileMediaUrl || profile?.profileImageUrl || '');
+    setImageUrl(profile?.profileImageUrl || '');
+  }
 
   async function load() {
-    setStatus('loading');
+    const seq = ++loadSeq.current;
+    const cached = peekApiCache('/profile');
+    if (cached) {
+      applyProfile(cached);
+      setStatus('ready');
+    } else {
+      setStatus('loading');
+    }
     try {
-      const profile = await api('/profile');
-      const loadedTitle = profile?.professionalTitle?.includes('\n')
-        ? profile.professionalTitle
-        : (profile?.roles?.length > 1 ? profile.roles.join('\n') : (profile?.professionalTitle || ''));
-
-      setForm({
-        fullName: profile?.fullName || '',
-        professionalTitle: loadedTitle,
-        shortIntro: profile?.shortIntro || '',
-        location: profile?.location || '',
-        email: profile?.email || '',
-        phone: profile?.phone || '',
-      });
-      const currentType = profile?.profileMediaType === 'video' ? 'video' : 'image';
-      setMediaType(currentType);
-      setMediaUrl(profile?.profileMediaUrl || profile?.profileImageUrl || '');
-      setImageUrl(profile?.profileImageUrl || '');
+      const profile = await api('/profile', { fresh: true });
+      if (seq !== loadSeq.current) return;
+      applyProfile(profile);
       setStatus('ready');
     } catch (err) {
+      if (seq !== loadSeq.current || isStaleSessionError(err)) return;
       setError(err.message);
-      setStatus('error');
+      setStatus((current) => (current === 'ready' ? 'ready' : 'error'));
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    return () => {
+      loadSeq.current += 1;
+    };
+  }, []);
 
   function update(event) {
     const { name, value } = event.target;
@@ -71,6 +90,7 @@ export default function ProfilePage() {
 
   async function handleMediaTypeChange(newType) {
     setMediaType(newType);
+    loadSeq.current += 1;
     try {
       await api('/profile', {
         method: 'PUT',
@@ -93,6 +113,7 @@ export default function ProfilePage() {
   async function onSubmit(event) {
     event.preventDefault();
     setSaving(true);
+    loadSeq.current += 1;
     try {
       const saved = await api('/profile', {
         method: 'PUT',
@@ -156,6 +177,7 @@ export default function ProfilePage() {
 
     const data = new FormData();
     data.append('media', file);
+    loadSeq.current += 1;
 
     try {
       const saved = await uploadWithProgress('/profile/media', data, {
@@ -184,6 +206,7 @@ export default function ProfilePage() {
 
   async function removeMedia() {
     setUploadState({ uploading: true, progress: 0, stage: 'Removing…' });
+    loadSeq.current += 1;
     try {
       await api('/profile/media', { method: 'DELETE' });
       setMediaUrl('');

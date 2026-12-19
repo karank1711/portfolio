@@ -4,6 +4,7 @@ const BOOTSTRAP_BUCKET = 'profile';
 const BOOTSTRAP_PATH = 'snapshots/portfolio-bootstrap.json';
 
 let publishInflight = null;
+let pendingPortfolio = null;
 
 /**
  * Publish the public portfolio snapshot to Supabase public storage so the
@@ -11,7 +12,10 @@ let publishInflight = null;
  */
 export async function publishPortfolioBootstrap(portfolio) {
   if (!portfolio || typeof portfolio !== 'object') return null;
-  if (publishInflight) return publishInflight;
+  if (publishInflight) {
+    pendingPortfolio = portfolio;
+    return publishInflight;
+  }
 
   publishInflight = (async () => {
     try {
@@ -20,7 +24,7 @@ export async function publishPortfolioBootstrap(portfolio) {
       const { error } = await supabase.storage.from(BOOTSTRAP_BUCKET).upload(BOOTSTRAP_PATH, body, {
         contentType: 'application/json; charset=utf-8',
         upsert: true,
-        cacheControl: '60',
+        cacheControl: '0',
       });
       if (error) {
         console.error('Bootstrap snapshot upload failed:', error.message || error);
@@ -33,6 +37,11 @@ export async function publishPortfolioBootstrap(portfolio) {
       return null;
     } finally {
       publishInflight = null;
+      if (pendingPortfolio) {
+        const next = pendingPortfolio;
+        pendingPortfolio = null;
+        publishPortfolioBootstrap(next);
+      }
     }
   })();
 

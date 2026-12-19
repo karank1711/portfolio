@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button.jsx';
 import { Field, TextArea, TextInput } from '@/components/Field.jsx';
 import { ErrorState, LoadingBlock, PageHeader } from '@/components/Modal.jsx';
 import { useToast } from '@/context/ToastContext.jsx';
-import { api } from '@/services/api.js';
+import { api, isStaleSessionError, peekApiCache } from '@/services/api.js';
 
 export default function AboutPage() {
   const toast = useToast();
@@ -16,25 +16,44 @@ export default function AboutPage() {
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const loadSeq = useRef(0);
+
+  function applyAbout(about) {
+    setForm({
+      summary: about?.summary || '',
+      personalIntro: about?.personalIntro || '',
+      currentEducation: about?.currentEducation || '',
+      highlights: about?.highlights || [],
+    });
+  }
 
   async function load() {
-    setStatus('loading');
+    const seq = ++loadSeq.current;
+    const cached = peekApiCache('/about');
+    if (cached) {
+      applyAbout(cached);
+      setStatus('ready');
+    } else {
+      setStatus('loading');
+    }
     try {
-      const about = await api('/about');
-      setForm({
-        summary: about?.summary || '',
-        personalIntro: about?.personalIntro || '',
-        currentEducation: about?.currentEducation || '',
-        highlights: about?.highlights || [],
-      });
+      const about = await api('/about', { fresh: true });
+      if (seq !== loadSeq.current) return;
+      applyAbout(about);
       setStatus('ready');
     } catch (err) {
+      if (seq !== loadSeq.current || isStaleSessionError(err)) return;
       setError(err.message);
-      setStatus('error');
+      setStatus((current) => (current === 'ready' ? 'ready' : 'error'));
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    return () => {
+      loadSeq.current += 1;
+    };
+  }, []);
 
   function update(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -43,6 +62,7 @@ export default function AboutPage() {
   async function onSubmit(event) {
     event.preventDefault();
     setSaving(true);
+    loadSeq.current += 1;
     try {
       await api('/about', {
         method: 'PUT',

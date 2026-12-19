@@ -5,6 +5,7 @@ import { allowedOrigins, env } from './config/env.js';
 import { globalLimiter } from './middleware/rateLimits.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { invalidatePortfolioCache } from './services/portfolio.service.js';
+import { invalidateDashboardCache } from './services/dashboard.service.js';
 import api from './routes/index.js';
 
 export const app = express();
@@ -25,6 +26,7 @@ app.use('/api', (req, res, next) => {
     res.on('finish', () => {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         invalidatePortfolioCache();
+        invalidateDashboardCache();
       }
     });
   }

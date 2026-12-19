@@ -4,7 +4,7 @@ import { Button } from '@/components/Button.jsx';
 import { Field, SelectInput, TagInput, TextArea, TextInput } from '@/components/Field.jsx';
 import { ErrorState, LoadingBlock } from '@/components/Modal.jsx';
 import { useToast } from '@/context/ToastContext.jsx';
-import { api } from '@/services/api.js';
+import { api, isStaleSessionError, peekApiCache } from '@/services/api.js';
 import { PROJECT_STATUS, slugify } from '@/utils/options.js';
 
 const empty = {
@@ -57,7 +57,15 @@ export default function ProjectEditorPage() {
   useEffect(() => {
     if (isNew) return undefined;
     let active = true;
-    api(`/projects/id/${id}`)
+    const cached = peekApiCache(`/projects/id/${id}`);
+    if (cached) {
+      setForm(fromProject(cached));
+      setSlugLocked(true);
+      setImages(cached.images || []);
+      setCoverUrl(cached.coverImageUrl || '');
+      setStatus('ready');
+    }
+    api(`/projects/id/${id}`, { fresh: true })
       .then((project) => {
         if (!active) return;
         setForm(fromProject(project));
@@ -67,9 +75,9 @@ export default function ProjectEditorPage() {
         setStatus('ready');
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || isStaleSessionError(err)) return;
         setError(err.message);
-        setStatus('error');
+        setStatus((current) => (current === 'ready' ? 'ready' : 'error'));
       });
     return () => { active = false; };
   }, [id, isNew]);

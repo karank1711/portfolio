@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button.jsx';
 import { Field, TextInput } from '@/components/Field.jsx';
 import { ErrorState, LoadingBlock, PageHeader } from '@/components/Modal.jsx';
 import { useToast } from '@/context/ToastContext.jsx';
-import { api } from '@/services/api.js';
+import { api, isStaleSessionError, peekApiCache } from '@/services/api.js';
 
 function isGoogleDriveUrl(value) {
   try {
@@ -22,20 +22,35 @@ export default function ResumePage() {
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const loadSeq = useRef(0);
 
   async function load() {
-    setStatus('loading');
+    const seq = ++loadSeq.current;
+    const cached = peekApiCache('/resume');
+    if (cached) {
+      setFileUrl(cached?.fileUrl || '');
+      setStatus('ready');
+    } else {
+      setStatus('loading');
+    }
     try {
-      const resume = await api('/resume');
+      const resume = await api('/resume', { fresh: true });
+      if (seq !== loadSeq.current) return;
       setFileUrl(resume?.fileUrl || '');
       setStatus('ready');
     } catch (err) {
+      if (seq !== loadSeq.current || isStaleSessionError(err)) return;
       setError(err.message);
-      setStatus('error');
+      setStatus((current) => (current === 'ready' ? 'ready' : 'error'));
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    return () => {
+      loadSeq.current += 1;
+    };
+  }, []);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -50,6 +65,7 @@ export default function ResumePage() {
     }
 
     setSaving(true);
+    loadSeq.current += 1;
     try {
       const saved = await api('/resume', { method: 'PUT', body: { fileUrl: nextUrl } });
       if (!saved?.fileUrl) {

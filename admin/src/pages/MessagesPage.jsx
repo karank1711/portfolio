@@ -1,41 +1,53 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button.jsx';
 import { EmptyState, ErrorState, LoadingBlock, PageHeader } from '@/components/Modal.jsx';
 import { useConfirm } from '@/context/ConfirmContext.jsx';
 import { useToast } from '@/context/ToastContext.jsx';
-import { api } from '@/services/api.js';
+import { api, isStaleSessionError, peekApiCache } from '@/services/api.js';
 import { inputClass } from '@/utils/options.js';
 
 export default function MessagesPage() {
   const toast = useToast();
   const confirm = useConfirm();
-  const [items, setItems] = useState([]);
-  const [status, setStatus] = useState('loading');
+  const cachedMessages = peekApiCache('/messages');
+  const [items, setItems] = useState(() => (Array.isArray(cachedMessages) ? cachedMessages : []));
+  const [status, setStatus] = useState(() => (Array.isArray(cachedMessages) ? 'ready' : 'loading'));
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [active, setActive] = useState(null);
+  const loadSeq = useRef(0);
 
   async function load() {
-    setStatus('loading');
+    const seq = ++loadSeq.current;
+    setStatus((current) => (current === 'ready' ? 'ready' : 'loading'));
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
       if (unreadOnly) params.set('unread', 'true');
       const query = params.toString();
-      setItems(await api(`/messages${query ? `?${query}` : ''}`));
+      const data = await api(`/messages${query ? `?${query}` : ''}`, { fresh: true });
+      if (seq !== loadSeq.current) return;
+      setItems(data);
       setStatus('ready');
     } catch (err) {
+      if (seq !== loadSeq.current || isStaleSessionError(err)) return;
       setError(err.message);
-      setStatus('error');
+      setStatus((current) => (current === 'ready' ? 'ready' : 'error'));
     }
   }
 
-  useEffect(() => { load(); }, [unreadOnly]);
+  useEffect(() => {
+    load();
+    return () => {
+      loadSeq.current += 1;
+    };
+  }, [unreadOnly]);
 
   async function openMessage(message) {
     setActive(message);
     if (!message.isRead) {
+      loadSeq.current += 1;
       try {
         const updated = await api(`/messages/${message.id}`, { method: 'PATCH', body: { isRead: true } });
         setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
@@ -47,6 +59,7 @@ export default function MessagesPage() {
   }
 
   async function toggleRead(message) {
+    loadSeq.current += 1;
     try {
       const updated = await api(`/messages/${message.id}`, { method: 'PATCH', body: { isRead: !message.isRead } });
       setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));

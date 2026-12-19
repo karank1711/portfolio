@@ -10,6 +10,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://tqpbklxmghazkmpopngb.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://tqpbklxmghazkmpopngb.supabase.co" />
+    <link rel="preconnect" href="https://portfolio-6kzk.onrender.com" crossorigin />
+    <link rel="dns-prefetch" href="https://portfolio-6kzk.onrender.com" />
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" media="print" onload="this.media='all'" />
     <noscript>
@@ -27,19 +29,40 @@
     </script>
     <script>
       (function () {
-        // Start CDN/build bootstrap before the JS bundle parses so Hero text is not blocked on Render.
-        try {
-          window.__PORTFOLIO_BOOTSTRAP_PROMISE__ = fetch('/portfolio-bootstrap.json', {
+        // Start live and fallback bootstrap fetches before the JS bundle parses.
+        // Timeouts keep a hung CDN/static request from blocking startup forever.
+        function readJson(url, cacheMode, timeoutMs) {
+          var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var timer = window.setTimeout(function () {
+            if (controller) controller.abort();
+          }, timeoutMs);
+          return fetch(url, {
             headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
+            cache: cacheMode || 'default',
+            signal: controller ? controller.signal : undefined,
           })
             .then(function (response) {
               return response.ok ? response.json() : null;
             })
             .catch(function () {
               return null;
+            })
+            .then(function (payload) {
+              window.clearTimeout(timer);
+              return payload;
             });
+        }
+
+        try {
+          var liveUrl = 'https://tqpbklxmghazkmpopngb.supabase.co/storage/v1/object/public/profile/snapshots/portfolio-bootstrap.json';
+          window.__PORTFOLIO_LIVE_BOOTSTRAP_PROMISE__ = readJson(liveUrl, 'no-cache', 2500);
+          window.__PORTFOLIO_STATIC_BOOTSTRAP_PROMISE__ = readJson('/portfolio-bootstrap.json', 'default', 1200);
+          window.__PORTFOLIO_BOOTSTRAP_PROMISE__ = window.__PORTFOLIO_LIVE_BOOTSTRAP_PROMISE__.then(function (live) {
+            return live || window.__PORTFOLIO_STATIC_BOOTSTRAP_PROMISE__;
+          });
         } catch (error) {
+          window.__PORTFOLIO_LIVE_BOOTSTRAP_PROMISE__ = Promise.resolve(null);
+          window.__PORTFOLIO_STATIC_BOOTSTRAP_PROMISE__ = Promise.resolve(null);
           window.__PORTFOLIO_BOOTSTRAP_PROMISE__ = Promise.resolve(null);
         }
       })();

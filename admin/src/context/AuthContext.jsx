@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { api, getToken, setToken } from '@/services/api.js';
+import { api, getToken, isStaleSessionError, resetAdminSession, setToken } from '@/services/api.js';
 
 const AuthContext = createContext(null);
 
@@ -10,6 +10,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const onUnauthorized = () => {
+      resetAdminSession();
       setUser(null);
       setStatus('anonymous');
     };
@@ -31,8 +32,8 @@ export function AuthProvider({ children }) {
         setUser(admin);
         setStatus('authenticated');
       })
-      .catch(() => {
-        if (!active) return;
+      .catch((err) => {
+        if (!active || isStaleSessionError(err)) return;
         setToken(null);
         setUser(null);
         setStatus('anonymous');
@@ -48,12 +49,14 @@ export function AuthProvider({ children }) {
     status,
     async login(email, password) {
       const data = await api('/auth/login', { method: 'POST', body: { email, password } });
+      resetAdminSession();
       setToken(data.token);
       setUser(data.admin);
       setStatus('authenticated');
     },
     logout() {
       setToken(null);
+      resetAdminSession();
       setUser(null);
       setStatus('anonymous');
       api('/auth/logout', { method: 'POST' }).catch(() => {});
